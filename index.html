@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Generador de Certificados PACE 2026</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, sans-serif; background: #f0f2f5; color: #222; }
+
+  /* ===== PANTALLA FORMULARIO ===== */
+  #app { max-width: 780px; margin: 0 auto; padding: 2rem 1rem; }
+  .app-title { font-size: 22px; font-weight: 600; color: #1a3a6b; margin-bottom: 0.25rem; }
+  .app-sub { font-size: 14px; color: #666; margin-bottom: 1.5rem; }
+
+  .card { background: #fff; border-radius: 10px; border: 1px solid #dde1e7; padding: 1.25rem 1.5rem; margin-bottom: 1rem; }
+  .card-title { font-size: 12px; font-weight: 600; color: #888; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 1rem; }
+
+  .form-row { display: grid; gap: 12px; margin-bottom: 12px; }
+  .col-2 { grid-template-columns: 1fr 1fr; }
+  .col-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .col-1 { grid-template-columns: 1fr; }
+
+  label { font-size: 13px; color: #555; display: block; margin-bottom: 4px; font-weight: 500; }
+  input, select, textarea {
+    width: 100%; padding: 8px 10px; font-size: 14px; font-family: Arial, sans-serif;
+    border: 1px solid #cdd1d8; border-radius: 6px; background: #fafbfc; color: #222;
+    transition: border-color 0.2s;
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: #1a3a6b; background: #fff; }
+  textarea { resize: vertical; min-height: 56px; }
+
+  .participants-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .badge { background: #e8edf5; color: #1a3a6b; font-size: 12px; padding: 3px 10px; border-radius: 20px; font-weight: 600; }
+  .btn-add { background: #1a3a6b; color: #fff; border: none; border-radius: 6px; padding: 7px 16px; font-size: 13px; cursor: pointer; font-weight: 500; }
+  .btn-add:hover { background: #0f2550; }
+
+  .p-row { display: grid; grid-template-columns: 1fr 160px 36px; gap: 8px; align-items: end; margin-bottom: 8px; }
+  .btn-del { background: none; border: 1px solid #e0b0b0; color: #c0392b; border-radius: 6px; width: 36px; height: 36px; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .btn-del:hover { background: #fdf0f0; }
+  .btn-del:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  .btn-generate {
+    width: 100%; padding: 14px; background: #1a3a6b; color: #fff; border: none;
+    border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 0.5rem;
+    letter-spacing: 0.03em;
+  }
+  .btn-generate:hover { background: #0f2550; }
+
+  .tip { font-size: 12px; color: #888; margin-top: 0.5rem; text-align: center; }
+
+  /* ===== AREA DE IMPRESION ===== */
+  #print-area { display: none; }
+
+  @media print {
+    #app { display: none !important; }
+    #print-area {
+      display: block !important;
+      margin: 0;
+      padding: 0;
+    }
+    @page {
+      size: A5 landscape;
+      margin: 0;
+    }
+  }
+
+  /* ===== CERTIFICADO ===== */
+  .cert-page {
+    width: 210mm;
+    height: 148mm;
+    padding: 0;
+    margin: 0 auto 20px;
+    background: #fff;
+    position: relative;
+    overflow: hidden;
+    page-break-after: always;
+  }
+  .cert-page:last-child { page-break-after: avoid; }
+
+  .cert-outer {
+    width: 100%; height: 100%;
+    padding: 8mm 10mm;
+    display: flex; flex-direction: column;
+  }
+
+  /* Borde decorativo doble */
+  .cert-border {
+    flex: 1;
+    border: 3px double #1a3a6b;
+    padding: 7mm 10mm 6mm;
+    display: flex; flex-direction: column;
+    position: relative;
+  }
+  .cert-border::before {
+    content: '';
+    position: absolute;
+    inset: 3px;
+    border: 1px solid #c8a000;
+    pointer-events: none;
+  }
+
+  /* Esquinas decorativas */
+  .corner { position: absolute; width: 12px; height: 12px; border-color: #c8a000; border-style: solid; }
+  .corner.tl { top: 6px; left: 6px; border-width: 2px 0 0 2px; }
+  .corner.tr { top: 6px; right: 6px; border-width: 2px 2px 0 0; }
+  .corner.bl { bottom: 6px; left: 6px; border-width: 0 0 2px 2px; }
+  .corner.br { bottom: 6px; right: 6px; border-width: 0 2px 2px 0; }
+
+  .cert-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 3mm; }
+  .cert-logo { width: 28mm; height: 13mm; display: flex; align-items: center; justify-content: center; }
+  .cert-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .cert-logo-placeholder { width: 28mm; height: 13mm; border: 1px dashed #bbb; display: flex; align-items: center; justify-content: center; font-size: 8px; color: #aaa; text-align: center; border-radius: 3px; }
+  .cert-code-box { text-align: right; font-size: 7.5pt; color: #666; line-height: 1.6; }
+
+  .cert-title { text-align: center; margin-bottom: 2.5mm; }
+  .cert-title h1 { font-size: 15pt; font-weight: bold; color: #1a3a6b; text-transform: uppercase; letter-spacing: 3px; margin-bottom: 1.5mm; font-family: 'Times New Roman', Times, serif; }
+  .cert-title .pace-label { font-size: 9pt; color: #c8a000; font-weight: bold; letter-spacing: 1px; }
+
+  .cert-divider { border: none; border-top: 2px solid #1a3a6b; margin: 2mm 0; }
+  .cert-divider-thin { border: none; border-top: 0.5px solid #c8a000; margin: 1mm 0 2.5mm; }
+
+  .cert-body { font-family: 'Times New Roman', Times, serif; font-size: 10.5pt; line-height: 1.7; text-align: justify; flex: 1; color: #1a1a1a; }
+  .cert-body p { margin-bottom: 2mm; }
+  .hl { font-weight: bold; color: #1a3a6b; }
+  .hl-gold { font-weight: bold; color: #a07800; }
+
+  .cert-footer { margin-top: 2mm; }
+  .cert-place { font-family: 'Times New Roman', Times, serif; font-size: 9.5pt; color: #333; margin-bottom: 3mm; }
+
+  .cert-sign-row { display: flex; justify-content: space-around; }
+  .cert-sign { text-align: center; }
+  .sign-img-wrap { height: 14mm; display: flex; align-items: flex-end; justify-content: center; margin-bottom: 1mm; }
+  .sign-img-wrap img { max-height: 14mm; max-width: 52mm; object-fit: contain; }
+  .sign-line { width: 52mm; border-top: 1px solid #333; margin: 0 auto 1.5mm; }
+  .sign-name { font-family: 'Times New Roman', Times, serif; font-size: 9.5pt; font-weight: bold; color: #1a1a1a; }
+  .sign-cargo { font-family: 'Times New Roman', Times, serif; font-size: 8.5pt; color: #555; }
+
+  .cert-num { position: absolute; bottom: 4mm; left: 50%; transform: translateX(-50%); font-size: 7pt; color: #bbb; letter-spacing: 0.05em; }
+
+  /* Preview en pantalla */
+  #preview-section { display: none; margin-top: 1.5rem; }
+  #preview-section .preview-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+  #preview-section h3 { font-size: 16px; font-weight: 600; color: #1a3a6b; }
+  .btn-print { background: #1a3a6b; color: #fff; border: none; border-radius: 7px; padding: 9px 22px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .btn-print:hover { background: #0f2550; }
+  .btn-back { background: none; border: 1px solid #ccc; color: #555; border-radius: 7px; padding: 9px 16px; font-size: 14px; cursor: pointer; }
+  .btn-back:hover { background: #f5f5f5; }
+  .preview-wrap { background: #888; padding: 1rem; border-radius: 8px; overflow-x: auto; }
+  .preview-cert { transform: scale(0.62); transform-origin: top left; }
+
+  @media (max-width: 600px) {
+    .col-2 { grid-template-columns: 1fr; }
+    .col-3 { grid-template-columns: 1fr 1fr; }
+    .p-row { grid-template-columns: 1fr 130px 36px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <p class="app-title">🏅 Generador de Certificados PACE 2026</p>
+  <p class="app-sub">Programa Anual de Capacitación en Seguridad &mdash; Capacitación Mensual</p>
+
+  <!-- DATOS DEL CURSO -->
+  <div class="card">
+    <p class="card-title">Datos del curso</p>
+    <div class="form-row col-1">
+      <div>
+        <label>Tema del curso *</label>
+        <input type="text" id="tema" placeholder="Ej: Primeros Auxilios, Uso de EPP, Riesgo Eléctrico, Manejo de Residuos...">
+      </div>
+    </div>
+    <div class="form-row col-3">
+      <div>
+        <label>Día de capacitación *</label>
+        <input type="number" id="dia" min="1" max="31" value="15">
+      </div>
+      <div>
+        <label>Mes *</label>
+        <select id="mes">
+          <option value="enero">Enero</option>
+          <option value="febrero">Febrero</option>
+          <option value="marzo">Marzo</option>
+          <option value="abril" selected>Abril</option>
+          <option value="mayo">Mayo</option>
+          <option value="junio">Junio</option>
+          <option value="julio">Julio</option>
+          <option value="agosto">Agosto</option>
+          <option value="setiembre">Setiembre</option>
+          <option value="octubre">Octubre</option>
+          <option value="noviembre">Noviembre</option>
+          <option value="diciembre">Diciembre</option>
+        </select>
+      </div>
+      <div>
+        <label>Duración (horas) *</label>
+        <input type="number" id="horas" min="1" max="8" value="2">
+      </div>
+    </div>
+    <div class="form-row col-2">
+      <div>
+        <label>Lugar de expedición *</label>
+        <input type="text" id="lugar" placeholder="Ej: Huancayo, Lima, Junín...">
+      </div>
+      <div>
+        <label>Día de expedición</label>
+        <input type="number" id="dia_exp" min="1" max="31" value="15" placeholder="Mismo día si vacío">
+      </div>
+    </div>
+  </div>
+
+  <!-- DATOS DEL FIRMANTE -->
+  <div class="card">
+    <p class="card-title">Firmante 1 / Responsable Principal</p>
+    <div class="form-row col-2">
+      <div>
+        <label>Nombre completo del firmante 1 *</label>
+        <input type="text" id="firmante" placeholder="Ej: Ing. Juan Carlos Pérez Quispe">
+      </div>
+      <div>
+        <label>Cargo del firmante 1 *</label>
+        <input type="text" id="cargo" placeholder="Ej: Jefe de Seguridad y Salud en el Trabajo">
+      </div>
+    </div>
+    <div class="form-row col-2">
+      <div>
+        <label>Nombre de la institución</label>
+        <input type="text" id="institucion" placeholder="Ej: Gobierno Regional de Junín">
+      </div>
+      <div>
+        <label>Área / Unidad</label>
+        <input type="text" id="area" placeholder="Ej: Unidad de Seguridad y Salud">
+      </div>
+    </div>
+  </div>
+
+  <!-- DATOS DEL SEGUNDO FIRMANTE -->
+  <div class="card">
+    <p class="card-title">Firmante 2 / Responsable Secundario</p>
+    <div class="form-row col-2">
+      <div>
+        <label>Nombre completo del firmante 2</label>
+        <input type="text" id="firmante2" placeholder="Ej: Lic. María Torres Rojas">
+      </div>
+      <div>
+        <label>Cargo del firmante 2</label>
+        <input type="text" id="cargo2" placeholder="Ej: Gerente de Recursos Humanos">
+      </div>
+    </div>
+  </div>
+
+  <!-- PARTICIPANTES -->
+  <div class="card">
+    <div class="participants-header">
+      <p class="card-title" style="margin-bottom:0">Participantes &nbsp;<span class="badge" id="count-badge">1 persona</span></p>
+      <button class="btn-add" onclick="addRow()">+ Agregar</button>
+    </div>
+    <div class="form-row col-2" style="margin-bottom:4px">
+      <label style="font-size:12px;color:#999">Apellidos y nombres</label>
+      <label style="font-size:12px;color:#999">DNI</label>
+    </div>
+    <div id="plist"></div>
+  </div>
+
+  <button class="btn-generate" onclick="generateAll()">Generar certificados e imprimir / guardar PDF</button>
+  <p class="tip">Al hacer clic se abrirá el diálogo de impresión. Elige <strong>"Guardar como PDF"</strong> para descargar.</p>
+</div>
+
+<!-- AREA DE IMPRESION -->
+<div id="print-area"></div>
+
+<script>
+  // =====================================================
+  //  CONFIGURACIÓN DE IMÁGENES — EDITAR AQUÍ
+  // =====================================================
+  const CONFIG = {
+    // Logo de la institución (URL de internet o ruta local)
+    LOGO_URL: 'https://ibb.co/23K0YHxM',
+
+    // Firma 1 (firmante principal)
+    FIRMA1_URL: 'https://i.pinimg.com/236x/1c/38/6e/1c386e5652382d4b76c2474ee2992b2c.jpg',
+
+    // Firma 2 (segundo firmante)
+    FIRMA2_URL: 'https://i.pinimg.com/736x/1e/31/2d/1e312d3ab9da1a540ef2fa115062e1fa.jpg',
+  };
+  // =====================================================
+  const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','setiembre','octubre','noviembre','diciembre'];
+  let participants = [{ nombre: '', dni: '' }];
+
+  function renderList() {
+    const el = document.getElementById('plist');
+    el.innerHTML = '';
+    participants.forEach((p, i) => {
+      const row = document.createElement('div');
+      row.className = 'p-row';
+      row.innerHTML = `
+        <input type="text" placeholder="Apellidos y nombres" value="${escH(p.nombre)}" oninput="participants[${i}].nombre=this.value">
+        <input type="text" placeholder="00000000" maxlength="8" value="${escH(p.dni)}" oninput="participants[${i}].dni=this.value">
+        <button class="btn-del" onclick="removeRow(${i})" ${participants.length===1?'disabled':''} title="Eliminar">✕</button>
+      `;
+      el.appendChild(row);
+    });
+    document.getElementById('count-badge').textContent = participants.length + ' persona' + (participants.length!==1?'s':'');
+  }
+
+  function addRow() { participants.push({nombre:'',dni:''}); renderList(); }
+  function removeRow(i) { if(participants.length>1){ participants.splice(i,1); renderList(); } }
+  function escH(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+  function mesNum(m){ return String(MESES.indexOf(m)+1).padStart(2,'0'); }
+  function cap(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
+
+  function buildCert(p, idx, total, data) {
+    const { tema, dia, mes, horas, lugar, diaExp, firmante, cargo, institucion, area, firmante2, cargo2 } = data;
+    const code = `PACE-${mesNum(mes)}-2026-${String(idx+1).padStart(3,'0')}`;
+    const nombre = p.nombre.trim() || '___________________________';
+    const dni = p.dni.trim() || '________';
+    const instLine = institucion ? `<br><span style="font-size:8pt;color:#777">${institucion}${area?' &mdash; '+area:''}</span>` : '';
+
+    // Logo
+    const logoHTML = CONFIG.LOGO_URL
+      ? `<div class="cert-logo"><img src="${CONFIG.LOGO_URL}" alt="Logo institucional" onerror="this.parentElement.innerHTML='<div class=cert-logo-placeholder>LOGO</div>'"></div>`
+      : `<div class="cert-logo-placeholder">LOGO<br>INSTITUCIÓN</div>`;
+
+    // Firma 1
+    const firma1ImgHTML = CONFIG.FIRMA1_URL
+      ? `<div class="sign-img-wrap"><img src="${CONFIG.FIRMA1_URL}" alt="Firma 1" onerror="this.style.display='none'"></div>`
+      : '';
+
+    // Firma 2
+    const firma2ImgHTML = CONFIG.FIRMA2_URL
+      ? `<div class="sign-img-wrap"><img src="${CONFIG.FIRMA2_URL}" alt="Firma 2" onerror="this.style.display='none'"></div>`
+      : '';
+
+    // Bloque de firma 2 (solo si tiene nombre o imagen)
+    const sign2HTML = (firmante2 || CONFIG.FIRMA2_URL) ? `
+      <div class="cert-sign">
+        ${firma2ImgHTML}
+        <div class="sign-line"></div>
+        <p class="sign-name">${firmante2 || '________________________________'}</p>
+        <p class="sign-cargo">${cargo2 || ''}</p>
+      </div>` : '';
+
+    return `
+    <div class="cert-page">
+      <div class="cert-outer">
+        <div class="cert-border">
+          <div class="corner tl"></div><div class="corner tr"></div>
+          <div class="corner bl"></div><div class="corner br"></div>
+
+          <div class="cert-header">
+            ${logoHTML}
+            <div class="cert-code-box">
+              <strong>Código:</strong> ${code}<br>
+              <strong>Emisión:</strong> ${diaExp} de ${mes} de 2026<br>
+              ${total>1?`<strong>Doc. ${idx+1} de ${total}</strong>`:''}
+            </div>
+          </div>
+
+          <div class="cert-title">
+            <h1>Certificado de Participación</h1>
+            <div class="pace-label">Programa Anual de Capacitación en Seguridad &ndash; PACE 2026</div>
+          </div>
+          <hr class="cert-divider">
+          <hr class="cert-divider-thin">
+
+          <div class="cert-body">
+            <p>Se certifica que el(la) <span class="hl">Sr(a). ${nombre}</span>, identificado(a) con DNI N.° <span class="hl">${dni}</span>, ha participado y aprobado la capacitación correspondiente al Programa Anual de Capacitación en Seguridad (PACE) &ndash; Capacitación Mensual de <span class="hl-gold">${tema.toUpperCase()}</span>, correspondiente al mes de <strong>${cap(mes)} de 2026</strong>, desarrollando los temas establecidos de acuerdo con el programa de capacitación vigente.</p>
+            <p>La capacitación fue realizada el día <strong>${dia} de ${mes} de 2026</strong>, con una duración de <strong>${horas} hora${horas!=1?'s':''}</strong>, en cumplimiento de los lineamientos de seguridad y salud en el trabajo.</p>
+            <p>Se expide el presente certificado para los fines que el interesado considere convenientes.</p>
+          </div>
+
+          <div class="cert-footer">
+            <p class="cert-place"><strong>Lugar y fecha:</strong> ${lugar}, ${diaExp} de ${mes} de 2026.</p>
+            <div class="cert-sign-row">
+              <div class="cert-sign">
+                ${firma1ImgHTML}
+                <div class="sign-line"></div>
+                <p class="sign-name">${firmante || '________________________________'}</p>
+                <p class="sign-cargo">${cargo || 'Responsable de Seguridad y Salud en el Trabajo'}${instLine}</p>
+              </div>
+              ${sign2HTML}
+            </div>
+          </div>
+
+          <div class="cert-num">${code}</div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function generateAll() {
+    const tema = document.getElementById('tema').value.trim();
+    const dia = document.getElementById('dia').value;
+    const mes = document.getElementById('mes').value;
+    const horas = document.getElementById('horas').value;
+    const lugar = document.getElementById('lugar').value.trim() || 'Lima';
+    const diaExp = document.getElementById('dia_exp').value || dia;
+    const firmante = document.getElementById('firmante').value.trim();
+    const cargo = document.getElementById('cargo').value.trim();
+    const institucion = document.getElementById('institucion').value.trim();
+    const area = document.getElementById('area').value.trim();
+    const firmante2 = document.getElementById('firmante2').value.trim();
+    const cargo2 = document.getElementById('cargo2').value.trim();
+
+    if (!tema) { alert('Por favor ingresa el tema del curso.'); document.getElementById('tema').focus(); return; }
+    const valid = participants.filter(p => p.nombre.trim() || p.dni.trim());
+    if (valid.length === 0) { alert('Agrega al menos un participante.'); return; }
+
+    const data = { tema, dia, mes, horas, lugar, diaExp, firmante, cargo, institucion, area, firmante2, cargo2 };
+    const html = valid.map((p, i) => buildCert(p, i, valid.length, data)).join('');
+    document.getElementById('print-area').innerHTML = html;
+
+    setTimeout(() => window.print(), 350);
+  }
+
+  renderList();
+</script>
+</body>
+</html>
